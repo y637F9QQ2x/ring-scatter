@@ -1,0 +1,34 @@
+{
+  "name": "ring-scatter",
+  "version": "1.0.0",
+  "command_name": "ring-scatter",
+  "extension_author": "Kazuma Matsumoto",
+  "original_author": "Kazuma Matsumoto",
+  "repo_url": "https://github.com/y637F9QQ2x/ring-scatter",
+  "help": "IoRing V4 scatter-gather file write through the IORING_OP_WRITE_GATHER kernel dispatch path.",
+  "long_help": "Usage: ring-scatter <path> <data>\n\nWrites arbitrary data to a file on the target host using the IoRing V4\nscatter-gather write path (IORING_OP_WRITE_GATHER opcode 8) instead of\nthe standard NtWriteFile path.\n\nThe write travels through IopIoRingDispatchWriteGather -> IopWriteFileGather,\nwhich builds a scatter MDL via MmProbeAndLockSelectedPages. The IRP carries\nan undocumented provenance flag (0x200000) and an IoRing object reference at\nIRP+0x60. File handles are pre-registered as opaque indices, so the actual\nHANDLE value never appears in subsequent SQE or syscall arguments.\n\nIf the payload is not page-aligned, the file is reopened without\nFILE_NO_INTERMEDIATE_BUFFERING and truncated to the exact byte count via\nNtSetInformationFile(FileEndOfFileInformation).\n\nArguments:\n  path  - Target file path, narrow DOS path (e.g. C:\\Temp\\out.bin)\n  data  - Payload data to write to the file (up to 16 MB)\n\nRequires Windows 11 24H2 (build 26100+). x64 only.",
+  "entrypoint": "go",
+  "depends_on": "coff-loader",
+  "init": "",
+  "files": [
+    {
+      "os": "windows",
+      "arch": "amd64",
+      "path": "ring_scatter.x64.o"
+    }
+  ],
+  "arguments": [
+    {
+      "name": "path",
+      "desc": "Target file path, narrow DOS path (e.g. C:\\Temp\\out.bin)",
+      "type": "string",
+      "optional": false
+    },
+    {
+      "name": "data",
+      "desc": "Payload data to write to the file (up to 16 MB)",
+      "type": "file",
+      "optional": false
+    }
+  ]
+}
