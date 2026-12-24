@@ -76,9 +76,9 @@ Running with no arguments on either loader exits cleanly with error code 0 and p
 | None from `SetContextThread` | N/A | No thread context manipulation. |
 | None from `QueueApcThread` | N/A | No APC queuing. |
 
-This BOF performs **local file I/O only** and does not allocate executable memory, modify thread contexts, or perform cross-process operations. The ETW-TI events listed in OPSEC.md section 6.1 are not triggered.
+This BOF performs local file I/O only and does not allocate executable memory, modify thread contexts, or perform cross-process operations. None of the ETW-TI events in the table above are triggered.
 
-**IoRing-specific ETW**: `NtCreateIoRing` itself emits an ETW event (documented by Yarden Shafir). This is a kernel-level event and cannot be suppressed from user mode.
+`NtCreateIoRing` itself emits an ETW event (documented by Yarden Shafir). This is a kernel-level event and cannot be suppressed from user mode.
 
 ### Minifilter IRPs generated
 
@@ -95,7 +95,7 @@ The write IRP itself **is visible** to filesystem minifilters. The difference is
 
 | Callback | Triggered | Notes |
 |----------|-----------|-------|
-| `ObRegisterCallbacks` | Yes | At `NtCreateFile` handle creation. Access mask: `FILE_WRITE_DATA \| SYNCHRONIZE` (0x00100002). Minimal mask -- no `FILE_ALL_ACCESS`. |
+| `ObRegisterCallbacks` | Yes | At `NtCreateFile` handle creation. Access mask: `FILE_WRITE_DATA \| SYNCHRONIZE` (0x00100002). Minimal mask: no `FILE_ALL_ACCESS`. |
 | `PsSetCreateProcessNotifyRoutine` | No | No process creation. |
 | `PsSetCreateThreadNotifyRoutine` | No | No thread creation. |
 | `PsSetLoadImageNotifyRoutine` | No | No image loading. |
@@ -109,18 +109,18 @@ The write IRP itself **is visible** to filesystem minifilters. The difference is
 | Target file (2nd open, conditional) | `FILE_WRITE_DATA \| SYNCHRONIZE` (0x00100002) | Opened only for EOF truncation when payload is not page-aligned. Closed immediately after `NtSetInformationFile`. |
 | IoRing object | Kernel-managed via `CreateIoRing`/`CloseIoRing` | Created, used for one register + one write operation, then closed. |
 
-No process handles, no thread handles, no section handles.
+The BOF opens handles only to the target file and the IoRing object.
 
 ### Hook evasion status
 
 | Layer | Status |
 |-------|--------|
 | User-mode ntdll hooks | **Evaded** via indirect syscalls (Hell's Hall + gadget within ntdll). |
-| User-mode NtWriteFile hooks | **Bypassed** -- the write does not go through `NtWriteFile` at all. The IoRing submission syscall (`NtSubmitIoRing`) is the kernel entry point. |
+| User-mode NtWriteFile hooks | **Bypassed.** The write does not go through `NtWriteFile` at all. The IoRing submission syscall (`NtSubmitIoRing`) is the kernel entry point. |
 | Return address validation | **Spoofed** via `spoof.h` trampoline. Return address on the stack points within ntdll. |
-| Kernel ETW-TI | **Not evaded** -- kernel events from `NtCreateIoRing` and `NtCreateFile` fire normally. By design, this BOF minimizes the number and type of events rather than attempting suppression. |
-| Kernel ETW call stack collection | **Not evaded** -- kernel-side stack capture (Elastic Security Labs) sees the true caller. User-mode spoofing does not affect this. |
-| Filesystem minifilters | **Not evaded** -- `IRP_MJ_WRITE` is generated. The IRP travels a less-common dispatch path with unusual metadata. |
+| Kernel ETW-TI | **Not evaded.** Kernel events from `NtCreateIoRing` and `NtCreateFile` fire normally. By design, this BOF minimizes the number and type of events rather than attempting suppression. |
+| Kernel ETW call stack collection | **Not evaded.** Kernel-side stack capture (Elastic Security Labs) sees the true caller. User-mode spoofing does not affect this. |
+| Filesystem minifilters | **Not evaded.** `IRP_MJ_WRITE` is generated. The IRP travels a less-common dispatch path with unusual metadata. |
 
 ### Sigma rule mappings
 
